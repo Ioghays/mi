@@ -4,6 +4,9 @@ import { CONFIG } from "../config.js";
 
 const LS_ITEMS = "mi.items";
 const LS_ME = "mi.me";
+const LS_CACHE = "mi.cloudCache"; // остання копія хмари — на випадок без інтернету
+let offline = false;
+export const isOffline = () => offline;
 
 let items = [];
 let sb = null;
@@ -52,8 +55,23 @@ export async function init() {
     history.replaceState(null, "", location.pathname + location.hash);
     await loginWithInvite(invite);
   }
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) throw new Error("NO_SESSION");
+  // Без інтернету — показуємо останню збережену копію (лише перегляд), замість екрана входу.
+  const cached = ls.get(LS_CACHE);
+  const offlineCopy = () => {
+    if (!cached || !ls.get(LS_ME)) return false;
+    items = JSON.parse(cached);
+    me = ls.get(LS_ME);
+    offline = true;
+    return true;
+  };
+  let session = null;
+  try {
+    session = (await sb.auth.getSession()).data.session;
+  } catch {}
+  if (!session) {
+    if (!navigator.onLine && offlineCopy()) return;
+    throw new Error("NO_SESSION");
+  }
   const who = CONFIG.USERS[session.user.email?.toLowerCase()];
   if (!who) {
     await sb.auth.signOut();
@@ -63,8 +81,12 @@ export async function init() {
   ls.set(LS_ME, me);
 
   const { data, error } = await sb.from("items").select("*").order("created_at");
-  if (error) throw error;
+  if (error) {
+    if (offlineCopy()) return;
+    throw error;
+  }
   items = data;
+  ls.set(LS_CACHE, JSON.stringify(items));
   await signPhotos();
   setInterval(() => signPhotos(true), (SIGN_TTL / 2) * 1000); // оновлюємо посилання, поки програма відкрита
 
@@ -75,6 +97,7 @@ export async function init() {
         items = items.filter((i) => i.id !== p.new.id);
         items.push(p.new);
       }
+      ls.set(LS_CACHE, JSON.stringify(items));
       emit(p.eventType === "DELETE" ? p.old : p.new);
       signPhotos();
     })

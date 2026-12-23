@@ -95,6 +95,7 @@ async function start() {
     store.add("visit", { date: today() });
   }
   route();
+  if (store.isOffline()) showToast("📴 Немає інтернету — показую збережене. Зміни зачекають на зв'язок.");
   // Офлайн/push-воркер реєструємо після першого рендеру, щоб не гальмувати старт.
   if ("serviceWorker" in navigator) {
     setTimeout(() => {

@@ -1,5 +1,5 @@
 // Офлайн-оболонка: спершу мережа, без мережі — останнє збережене.
-const CACHE = "mi-v3";
+const CACHE = "mi-v4";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));

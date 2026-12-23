@@ -35,7 +35,8 @@ function emit(changed) {
   listeners.forEach((cb) => cb(changed));
 }
 
-const uid = () => crypto.randomUUID();
+// randomUUID є лише на HTTPS; на запасній http-адресі — свій варіант.
+const uid = () => crypto.randomUUID?.() ?? "id-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
 
 export async function init() {
   if (!CONFIG.SUPABASE_URL) {
@@ -45,16 +46,20 @@ export async function init() {
   const { createClient } = await import("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm");
   sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY);
 
-  // Посилання-запрошення: ?invite=base64("email:пароль") — логінимось один раз і прибираємо з адреси.
+  // Посилання-запрошення: ?invite=base64("email:пароль") — входимо і прибираємо його з адреси.
   const invite = new URLSearchParams(location.search).get("invite");
   if (invite) {
-    const [email, ...rest] = atob(invite).split(":");
-    await sb.auth.signInWithPassword({ email, password: rest.join(":") });
-    history.replaceState(null, "", location.pathname);
+    history.replaceState(null, "", location.pathname + location.hash);
+    await loginWithInvite(invite);
   }
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw new Error("NO_SESSION");
-  me = CONFIG.USERS[session.user.email] || me;
+  const who = CONFIG.USERS[session.user.email?.toLowerCase()];
+  if (!who) {
+    await sb.auth.signOut();
+    throw new Error("NO_SESSION");
+  }
+  me = who; // хто ти — завжди з акаунта, ніколи «за замовчуванням»
   ls.set(LS_ME, me);
 
   const { data, error } = await sb.from("items").select("*").order("created_at");
@@ -74,6 +79,28 @@ export async function init() {
       signPhotos();
     })
     .subscribe();
+}
+
+// Вхід за посиланням (або самим кодом з нього): стара сесія завжди замінюється, помилка не ховається.
+export async function loginWithInvite(text) {
+  const token = (String(text).match(/invite=([^&#\s]+)/) || [, String(text).trim()])[1];
+  let email, password;
+  try {
+    [email, ...password] = atob(decodeURIComponent(token)).split(":");
+    password = password.join(":");
+  } catch {
+    throw new Error("BAD_INVITE");
+  }
+  if (!email || !password) throw new Error("BAD_INVITE");
+  await sb.auth.signOut();
+  const { error } = await sb.auth.signInWithPassword({ email, password });
+  if (error) throw new Error("BAD_INVITE");
+}
+
+export async function logout() {
+  if (sb) await sb.auth.signOut();
+  ls.set(LS_ME, "");
+  location.reload();
 }
 
 function saveLocal() {

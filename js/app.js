@@ -56,15 +56,35 @@ store.onChange(() => {
   });
 });
 
+// Екран входу: на iPhone програма з екрана «Додому» має окреме сховище від Safari, тож посилання вставляють тут.
+function loginScreen(reason) {
+  const input = h("input.input", { placeholder: "Встав своє посилання-запрошення", autocomplete: "off" });
+  const msg = h("p.small", { style: { color: "var(--period)" } },
+    reason === "BAD_INVITE" ? "Це посилання не підійшло. Перевір, що вставлено повністю." :
+    reason === "NO_SESSION" ? "" : "Не вдалося з'єднатися: " + reason);
+  const go = async () => {
+    msg.textContent = "Входжу…";
+    try {
+      await store.loginWithInvite(input.value);
+      location.reload();
+    } catch (err) {
+      msg.textContent = err.message === "BAD_INVITE" ? "Це посилання не підійшло. Перевір, що вставлено повністю." : "Помилка: " + err.message;
+    }
+  };
+  input.addEventListener("keydown", (e) => e.key === "Enter" && go());
+  return h("div.card", { style: { textAlign: "center" } },
+    h("div", { style: { fontSize: "56px" } }, "💌"),
+    h("h2", { style: { justifyContent: "center" } }, "Вхід у МИ"),
+    h("p.muted", {}, "Встав своє особисте посилання-запрошення один раз — і програма запам'ятає, хто ти."),
+    input, msg,
+    h("button.btn.primary.block", { style: { marginTop: "10px" }, onclick: go }, "Увійти"));
+}
+
 async function start() {
   try {
     await store.init();
   } catch (e) {
-    view.append(h("div.card.empty", {},
-      h("h2", {}, "💌 Потрібне посилання"),
-      h("p", {}, e.message === "NO_SESSION"
-        ? "Відкрий своє особисте посилання-запрошення один раз, і програма запам'ятає тебе."
-        : "Не вдалося з'єднатися: " + e.message)));
+    view.append(loginScreen(e.message));
     return;
   }
   const me = store.getMe();

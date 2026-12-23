@@ -327,7 +327,8 @@ function settings(root) {
         h("button.chip" + (theme === k ? ".on" : ""), { onclick: () => setTheme(k) }, v)))),
     h("div.card", {}, h("h2", {}, "Хто я"),
       store.isCloud()
-        ? h("p", {}, `Ти увійшов(ла) як ${PEOPLE[store.getMe()]}.`)
+        ? h("div", {}, h("p", {}, `Ти увійшов(ла) як ${PEOPLE[store.getMe()]}.`),
+            h("button.btn.block", { onclick: () => store.logout() }, "Вийти (увійти іншим посиланням)"))
         : h("div.chips", {}, Object.entries(PEOPLE).map(([k, v]) =>
             h("button.chip" + (store.getMe() === k ? ".on" : ""), { onclick: () => { store.setMe(k); root.replaceChildren(); more(root, "settings"); } }, v)))),
     h("div.card", {}, h("h2", {}, "🔔 Сповіщення"),

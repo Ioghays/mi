@@ -7,6 +7,7 @@ import questions from "./views/questions.js";
 import more from "./views/more.js";
 import { SIGNALS } from "./data.js";
 import { ensurePush } from "./push.js";
+import { watchUpdates } from "./update.js";
 import { toast as showToast } from "./util.js";
 
 let theme = null;
@@ -82,6 +83,7 @@ function loginScreen(reason) {
 }
 
 async function start() {
+  watchUpdates();
   try {
     await store.init();
   } catch (e) {

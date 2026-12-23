@@ -1,5 +1,5 @@
 // Офлайн-оболонка: спершу мережа, без мережі — останнє збережене.
-const CACHE = "mi-v4";
+const CACHE = "mi-v5";
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
@@ -33,8 +33,12 @@ self.addEventListener("push", (e) => {
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   e.waitUntil((async () => {
+    const url = new URL(e.notification.data.url || "./", self.registration.scope).href;
     const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-    if (all.length) return all[0].focus();
-    return self.clients.openWindow(e.notification.data.url);
+    if (all.length) {
+      await all[0].focus();
+      return all[0].navigate(url).catch(() => {});
+    }
+    return self.clients.openWindow(url);
   })());
 });

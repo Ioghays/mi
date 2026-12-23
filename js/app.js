@@ -6,6 +6,7 @@ import calendar from "./views/calendar.js";
 import questions from "./views/questions.js";
 import more from "./views/more.js";
 import { SIGNALS } from "./data.js";
+import { ensurePush } from "./push.js";
 import { toast as showToast } from "./util.js";
 
 let theme = null;
@@ -93,7 +94,12 @@ async function start() {
   }
   route();
   // Офлайн/push-воркер реєструємо після першого рендеру, щоб не гальмувати старт.
-  if ("serviceWorker" in navigator) setTimeout(() => navigator.serviceWorker.register("sw.js").catch(() => {}), 1500);
+  if ("serviceWorker" in navigator) {
+    setTimeout(() => {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+      ensurePush({ ask: false }).then((ok) => ok && rerender(), () => {});
+    }, 1500);
+  }
 }
 
 start();

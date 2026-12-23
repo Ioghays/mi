@@ -3,6 +3,7 @@ import { PEOPLE, partnerOf } from "../store.js";
 import { h, today, addDays, diffDays, human, ago, plural, parse, WEEKDAYS, avatar, sheet, pickFile, toast, spriteName, outfitFor } from "../util.js";
 import { MOODS, SIGNALS, QUESTIONS } from "../data.js";
 import { cycleInfo } from "../cycle.js";
+import { pushStatus, ensurePush, subscribed } from "../push.js";
 
 const LS_SEEN = "mi.seenSignal";
 
@@ -86,6 +87,22 @@ function incoming() {
     },
   }, h("span.big", {}, s.e), h("div.grow", {}, h("b", {}, `${PEOPLE[last.author]} ${text}`), h("div.small.muted", {}, ago(last.created_at) + " · натисни, щоб сховати")));
   return el;
+}
+
+function pushBanner() {
+  if (!store.isCloud() || subscribed()) return null;
+  const st = pushStatus();
+  if (st === "off") {
+    const btn = h("button.btn.primary", {
+      onclick: () => {
+        btn.disabled = true;
+        ensurePush({ ask: true }).then(() => toast("Сповіщення увімкнено 🔔"), (e) => { toast(e.message); btn.disabled = false; });
+      },
+    }, "Увімкнути");
+    return h("div.incoming", {}, h("span.big", {}, "🔔"),
+      h("div.grow", {}, h("b", {}, "Увімкни сповіщення"), h("div.small.muted", {}, "Поцілунки й «скучаю» приходитимуть з вібрацією, навіть коли МИ закрита")), btn);
+  }
+  return h("div.incoming", {}, h("span.big", {}, "📲"), h("div.grow", {}, h("b", {}, "Сповіщення поки не працюють"), h("div.small.muted", {}, st)));
 }
 
 function signalsCard() {
@@ -202,6 +219,7 @@ export default function home(root) {
     h("div.page-title", {}, h("h1", {}, "МИ ♥"), h("button.icon", { onclick: () => (location.hash = "more/settings"), "aria-label": "Налаштування" }, "⚙️")),
     weekStrip(),
     incoming(),
+    pushBanner(),
     coupleWidget(),
     signalsCard(),
     moodsCard(),

@@ -3,7 +3,7 @@ import { PEOPLE, partnerOf } from "../store.js";
 import { h, today, human, diffDays, plural, sheet, pickFile, toast, avatar, spriteName, STYLES, currentStyle } from "../util.js";
 import { DATE_IDEAS } from "../data.js";
 import { editSpecial } from "./calendar.js";
-import { pushStatus, enablePush } from "../push.js";
+import { pushStatus, ensurePush } from "../push.js";
 import wardrobe from "./wardrobe.js";
 
 const PAGES = {
@@ -260,7 +260,15 @@ function draw(root) {
     return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H];
   };
   let last = null;
-  canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); last = pos(e); });
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    last = pos(e);
+    const key = "mi.drawPing";
+    if (Date.now() - Number(store.ls.get(key) || 0) > 10 * 60 * 1000) { // не частіше, ніж раз на 10 хв
+      store.ls.set(key, String(Date.now()));
+      store.add("signal", { data: { type: "draw" } });
+    }
+  });
   canvas.addEventListener("pointermove", (e) => {
     if (!last) return;
     const p = pos(e);
@@ -334,10 +342,15 @@ function settings(root) {
     h("div.card", {}, h("h2", {}, "🔔 Сповіщення"),
       (() => {
         const st = pushStatus();
-        if (st === "on") return h("p.small", {}, "Увімкнено: поцілунки, «скучаю», завдання й записки приходять, навіть коли програма закрита.");
+        if (st === "on") return h("div", {},
+          h("p.small", {}, "Увімкнено: поцілунки, «скучаю», малювання, завдання й записки приходять, навіть коли програма закрита."),
+          h("button.btn.block", {
+            onclick: () => { store.add("signal", { data: { type: "test" } }); toast("Надіслано — за кілька секунд прийде сповіщення 🔔"); },
+          }, "🔔 Надіслати перевірку собі"),
+          h("p.small.muted", {}, "Вібрація й звук — як у Параметри iPhone → Сповіщення → МИ."));
         if (st !== "off") return h("p.small.muted", {}, st);
         return h("button.btn.primary.block", {
-          onclick: () => enablePush().then(() => { toast("Сповіщення увімкнено 🔔"); root.replaceChildren(); more(root, "settings"); }, (e) => toast(e.message)),
+          onclick: () => ensurePush({ ask: true }).then(() => { toast("Сповіщення увімкнено 🔔"); root.replaceChildren(); more(root, "settings"); }, (e) => toast(e.message)),
         }, "Увімкнути сповіщення");
       })()),
     h("div.card", {}, h("h2", {}, "📲 Встановити на iPhone"),

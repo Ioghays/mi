@@ -20,13 +20,9 @@ export function moodOf(who) {
 
 const moodLabel = (m, who) => (who === "tanya" && m.tF) || m.t;
 
-// Портрет: картинка з art/, якщо є, інакше піксельний спрайт.
+// Портрет — піксельний спрайт у поточному образі.
 function portrait(who) {
-  const ring = h("div.ring");
-  const img = h("img", { src: `art/${who}.png`, alt: PEOPLE[who], style: { width: "100%", height: "100%", objectFit: "cover" } });
-  img.onerror = () => img.replaceWith(avatar(spriteName(who, undefined, outfitFor(today())), 96));
-  ring.append(img);
-  return ring;
+  return h("div.ring", {}, avatar(spriteName(who, undefined, outfitFor(today())), 96));
 }
 
 function coupleWidget() {
@@ -34,13 +30,8 @@ function coupleWidget() {
   const n = daysTogether();
   const person = (who) =>
     h("div.person", {}, h("div", { style: { position: "relative" } }, portrait(who), h("span.mood", {}, moodOf(who).e)), PEOPLE[who]);
-  // Своє фото → AI-арт art/couple.png → намальована ялинка.
-  const bg = h("img.bgphoto", { src: cfg.widgetPhoto || "art/couple.png", alt: "" });
-  bg.onerror = () => {
-    if (bg.src.endsWith("scene_tree.png")) return bg.remove();
-    bg.classList.add("pixel");
-    bg.src = "art/scene_tree.png";
-  };
+  // Своє фото → намальована ялинка.
+  const bg = cfg.widgetPhoto ? h("img.bgphoto", { src: cfg.widgetPhoto, alt: "" }) : h("img.bgphoto.pixel", { src: "art/scene_tree.png", alt: "" });
   return h("div.couple", {},
     bg,
     person("tanya"),

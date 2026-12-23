@@ -60,6 +60,8 @@ export async function init() {
   const { data, error } = await sb.from("items").select("*").order("created_at");
   if (error) throw error;
   items = data;
+  await signPhotos();
+  setInterval(() => signPhotos(true), (SIGN_TTL / 2) * 1000); // оновлюємо посилання, поки програма відкрита
 
   sb.channel("items")
     .on("postgres_changes", { event: "*", schema: "public", table: "items" }, (p) => {
@@ -69,12 +71,35 @@ export async function init() {
         items.push(p.new);
       }
       emit(p.eventType === "DELETE" ? p.old : p.new);
+      signPhotos();
     })
     .subscribe();
 }
 
 function saveLocal() {
   if (!sb) ls.set(LS_ITEMS, JSON.stringify(items));
+}
+
+// Фото лежать у закритому сховищі: у записах — «sb://шлях», а показуємо тимчасові посилання (діють добу).
+const signed = new Map();
+const SIGN_TTL = 60 * 60 * 24;
+export const photoUrl = (v) => (typeof v === "string" && v.startsWith("sb://") ? signed.get(v.slice(5)) || "" : v);
+
+async function signPhotos(force = false) {
+  if (!sb) return;
+  const refs = new Set();
+  const walk = (o) => {
+    for (const v of Object.values(o || {})) {
+      if (typeof v === "string" && v.startsWith("sb://")) refs.add(v.slice(5));
+      else if (v && typeof v === "object") walk(v);
+    }
+  };
+  items.forEach((i) => walk(i.data));
+  const todo = [...refs].filter((p) => force || !signed.has(p));
+  if (!todo.length) return;
+  const { data } = await sb.storage.from("photos").createSignedUrls(todo, SIGN_TTL);
+  (data || []).forEach((d) => d.signedUrl && signed.set(d.path, d.signedUrl));
+  emit();
 }
 
 export function list(kind, filter) {
@@ -140,7 +165,9 @@ export async function uploadPhoto(file) {
   const path = `${uid()}.jpg`;
   const { error } = await sb.storage.from("photos").upload(path, blob, { contentType: "image/jpeg" });
   if (error) throw error;
-  return sb.storage.from("photos").getPublicUrl(path).data.publicUrl;
+  const { data } = await sb.storage.from("photos").createSignedUrl(path, SIGN_TTL);
+  signed.set(path, data.signedUrl);
+  return "sb://" + path;
 }
 
 async function compress(file, max, quality) {

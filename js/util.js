@@ -58,6 +58,7 @@ export function h(tag, props = {}, ...kids) {
     if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
     else if (k === "style" && typeof v === "object") Object.assign(el.style, v);
     else if (k === "html") el.innerHTML = v;
+    else if (k === "src") el.src = store.photoUrl(v); // фото з закритого сховища → тимчасове посилання
     else if (k in el && k !== "list") el[k] = v;
     else el.setAttribute(k, v);
   }

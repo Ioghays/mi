@@ -6,8 +6,15 @@ import * as store from "./store.js";
 export const pushSupported = () => "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 const standaloneIOS = () => /iPhone|iPad/.test(navigator.userAgent) && !navigator.standalone;
 
-// «Увімкнено» — лише коли підписка цього користувача справді лежить у базі, а не просто є дозвіл.
-export const subscribed = () => store.list("push", (i) => i.author === store.getMe()).length > 0;
+// «Увімкнено» — лише коли підписка саме цього пристрою (і цієї адреси програми) лежить у базі.
+// Підписка прив'язана до адреси: після зміни посилання стара в базі є, а нова іконка нічого не отримує.
+const DEVICE_KEY = "mi-push-id";
+const deviceId = () => { try { return localStorage.getItem(DEVICE_KEY); } catch { return null; } };
+export const subscribed = () => {
+  if (!pushSupported() || Notification.permission !== "granted") return false;
+  const id = deviceId();
+  return !!id && store.get(id)?.author === store.getMe();
+};
 
 export function pushStatus() {
   if (!pushSupported()) {
@@ -44,6 +51,7 @@ export async function ensurePush({ ask = false } = {}) {
   const mine = store.get(id);
   if (!mine) await store.add("push", { id, data: sub.toJSON() });
   else if (mine.author !== store.getMe() || mine.data.endpoint !== sub.endpoint) await store.update(id, { author: store.getMe(), data: sub.toJSON() });
+  try { localStorage.setItem(DEVICE_KEY, id); } catch {}
   return true;
 }
 
